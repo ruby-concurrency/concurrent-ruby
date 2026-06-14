@@ -187,6 +187,21 @@ module Concurrent
   if Concurrent.c_extensions_loaded?
     RSpec.describe CAtomicReference do
       it_should_behave_like :atomic_reference
+
+      it 'keeps its value when GC compaction moves it' do
+        # expand_heap: gives compaction room to move every object. Ruby 3.2 added it.
+        skip('needs Ruby >= 3.2') if RUBY_VERSION < '3.2'
+
+        values = Array.new(1000) { |i| "value #{i}" }
+        atomics = values.map { |value| described_class.new(value) }
+        begin
+          GC.verify_compaction_references(expand_heap: true, toward: :empty)
+        rescue NotImplementedError
+          skip('GC compaction is unsupported on this platform')
+        end
+
+        atomics.zip(values) { |atomic, value| expect(atomic.get).to equal(value) }
+      end
     end
   end
   if Concurrent.on_jruby?
