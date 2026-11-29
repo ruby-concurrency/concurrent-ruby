@@ -382,8 +382,16 @@ module Concurrent
           ensure
             # Thread.exit and Thread#kill skip rescue and run ensure with
             # status "aborting", leaving the worker counted but gone
-            # (concurrent-ruby#1132).
-            my_pool.worker_died(self) if Thread.current.status == 'aborting'
+            # (concurrent-ruby#1132). Starting the replacement can itself
+            # fail when the process is out of threads; the worker is still
+            # removed, so a later post can create one.
+            if Thread.current.status == 'aborting'
+              begin
+                my_pool.worker_died(self)
+              rescue ThreadError
+                nil
+              end
+            end
           end
         end
       end
