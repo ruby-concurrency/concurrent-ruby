@@ -1,5 +1,7 @@
 require_relative 'thread_pool_executor_shared'
 require 'concurrent/executor/thread_pool_executor'
+require 'concurrent/executor/single_thread_executor'
+require 'timeout'
 
 module Concurrent
 
@@ -171,6 +173,38 @@ module Concurrent
         it 'sets counted name' do
           expect(names.all? { |name| name =~ /^MyExecutor-worker-\d+$/ }).to be true
         end
+      end
+    end
+
+    context 'Thread.exit' do
+      it 'replaces a worker ended by Thread.exit' do
+        pool = described_class.new(min_threads: 2, max_threads: 2, max_queue: 0, idletime: 60)
+        2.times { pool.post { Thread.exit } }
+
+        done = Queue.new
+        pool.post { done << true }
+
+        Timeout.timeout(2) { expect(done.pop).to be true }
+        expect(pool.length).to eq 2
+        expect(pool.queue_length).to eq 0
+      ensure
+        pool&.kill
+        pool&.wait_for_termination(1)
+      end
+
+      it 'replaces the only worker of a single-thread executor' do
+        pool = SingleThreadExecutor.new
+        pool.post { Thread.exit }
+
+        done = Queue.new
+        pool.post { done << true }
+
+        Timeout.timeout(2) { expect(done.pop).to be true }
+        expect(pool.length).to eq 1
+        expect(pool.queue_length).to eq 0
+      ensure
+        pool&.kill
+        pool&.wait_for_termination(1)
       end
     end
   end
