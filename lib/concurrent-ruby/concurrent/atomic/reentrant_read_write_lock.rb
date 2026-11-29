@@ -245,8 +245,10 @@ module Concurrent
       rlocks_held = held & READ_LOCK_MASK
       if rlocks_held == 0
         c = @Counter.update { |counter| counter - 1 }
-        # If one or more writers were waiting, and we were the last reader, wake a writer up
-        if waiting_or_running_writer?(c) && running_readers(c) == 0
+        # Wake a waiting writer when no other reader remains. An upgrading
+        # writer still holds its own read lock, so the count is 1, not 0
+        # (concurrent-ruby#1130).
+        if waiting_or_running_writer?(c) && running_readers(c) <= 1
           @WriteQueue.signal
         end
       elsif rlocks_held == READ_LOCK_MASK
@@ -289,7 +291,7 @@ module Concurrent
               # So we have to do another check inside the synchronized section
               # If a writer OR another reader is running, then go to sleep
               c = @Counter.value
-              @WriteQueue.ns_wait if running_writer?(c) || running_readers(c) != held
+              @WriteQueue.ns_wait if running_writer?(c) || !no_other_readers?(c, held)
             end
             # Note: if you are thinking of replacing the above 'synchronize' block
             # with #wait_until, read the comment in #acquire_read_lock first!
@@ -300,7 +302,7 @@ module Concurrent
             # Otherwise go back and wait again
             c = @Counter.value
             if !running_writer?(c) &&
-               running_readers(c) == held &&
+               no_other_readers?(c, held) &&
                @Counter.compare_and_set(c, c+RUNNING_WRITER-WAITING_WRITER)
               @HeldCount.value = held + WRITE_LOCK_HELD
               return true
@@ -321,7 +323,7 @@ module Concurrent
       else
         c = @Counter.value
         if !waiting_or_running_writer?(c) &&
-           running_readers(c) == held &&
+           no_other_readers?(c, held) &&
            @Counter.compare_and_set(c, c+RUNNING_WRITER)
            @HeldCount.value = held + WRITE_LOCK_HELD
           return true
@@ -347,6 +349,15 @@ module Concurrent
     end
 
     private
+
+    # The counter counts reader threads. @HeldCount counts this thread's
+    # re-entrant acquisitions, so two holds on one thread are not two readers
+    # (concurrent-ruby#1129).
+    #
+    # @!visibility private
+    def no_other_readers?(c, held)
+      running_readers(c) == (held > 0 ? 1 : 0)
+    end
 
     # @!visibility private
     def running_readers(c = @Counter.value)

@@ -1,5 +1,7 @@
 ## Current
 
+* (#1129, #1130) Do not grant a write lock to a thread that re-entered its read lock while another thread still holds one, and wake an upgrading writer when that other reader releases.
+
 ## Release v1.3.8 (19 July 2026)
 
 concurrent-ruby:
