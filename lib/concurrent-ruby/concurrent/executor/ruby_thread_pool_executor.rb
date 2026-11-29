@@ -246,6 +246,9 @@ module Concurrent
     # @!visibility private
     def ns_worker_died(worker)
       ns_remove_busy_worker worker
+      # kill already dropped the pool; replacing the worker would start a new thread
+      return if ns_shutdown?
+
       replacement_worker = ns_add_busy_worker
       ns_ready_worker replacement_worker, Concurrent.monotonic_time, false if replacement_worker
     end
@@ -355,23 +358,38 @@ module Concurrent
 
       def create_worker(queue, pool, idletime)
         Thread.new(queue, pool, idletime) do |my_queue, my_pool, my_idletime|
-          catch(:stop) do
-            prunable = true
+          begin
+            catch(:stop) do
+              prunable = true
 
-            loop do
-              timeout = prunable && my_pool.running? ? my_idletime : nil
-              case message = my_queue.pop(timeout: timeout)
-              when nil
-                throw :stop if my_pool.prune_worker(self)
-                prunable = false
-              when :stop
-                my_pool.remove_worker(self)
-                throw :stop
-              else
-                task, args = message
-                run_task my_pool, task, args
-                my_pool.ready_worker(self, Concurrent.monotonic_time)
-                prunable = true
+              loop do
+                timeout = prunable && my_pool.running? ? my_idletime : nil
+                case message = my_queue.pop(timeout: timeout)
+                when nil
+                  throw :stop if my_pool.prune_worker(self)
+                  prunable = false
+                when :stop
+                  my_pool.remove_worker(self)
+                  throw :stop
+                else
+                  task, args = message
+                  run_task my_pool, task, args
+                  my_pool.ready_worker(self, Concurrent.monotonic_time)
+                  prunable = true
+                end
+              end
+            end
+          ensure
+            # Thread.exit and Thread#kill skip rescue and run ensure with
+            # status "aborting", leaving the worker counted but gone
+            # (concurrent-ruby#1132). Starting the replacement can itself
+            # fail when the process is out of threads; the worker is still
+            # removed, so a later post can create one.
+            if Thread.current.status == 'aborting'
+              begin
+                my_pool.worker_died(self)
+              rescue ThreadError
+                nil
               end
             end
           end

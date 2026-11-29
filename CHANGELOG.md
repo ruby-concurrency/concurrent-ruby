@@ -1,5 +1,7 @@
 ## Current
 
+* (#1132) Replace a thread-pool worker that ends with `Thread.exit` or `Thread#kill`, so later tasks still run.
+
 ## Release v1.3.8 (19 July 2026)
 
 concurrent-ruby:
