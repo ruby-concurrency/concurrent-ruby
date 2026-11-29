@@ -68,6 +68,12 @@ module Concurrent
           }.to raise_error(ArgumentError)
         end
 
+        it 'raises an exception if :execution_interval is NaN' do
+          expect {
+            Concurrent::TimerTask.new(execution_interval: Float::NAN) { nil }
+          }.to raise_error(ArgumentError, 'must be greater than zero')
+        end
+
         it 'raises an exception if :execution_interval is not an integer' do
           expect {
             Concurrent::TimerTask.new(execution_interval: 'one') { nil }

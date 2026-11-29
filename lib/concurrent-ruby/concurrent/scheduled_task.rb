@@ -177,7 +177,9 @@ module Concurrent
     # @raise [ArgumentError] When given a time that is in the past
     def initialize(delay, opts = {}, &task)
       raise ArgumentError.new('no block given') unless block_given?
-      raise ArgumentError.new('seconds must be greater than zero') if delay.to_f < 0.0
+      # NaN compares as not less than zero, then stays at the head of the
+      # global timer and stops every later task (concurrent-ruby#1131).
+      raise ArgumentError.new('seconds must be greater than zero') if (delay = delay.to_f).nan? || delay < 0.0
 
       super(NULL, opts, &nil)
 
@@ -185,7 +187,7 @@ module Concurrent
         ns_set_state(:unscheduled)
         @parent = opts.fetch(:timer_set, Concurrent.global_timer_set)
         @args = get_arguments_from(opts)
-        @delay = delay.to_f
+        @delay = delay
         @task = task
         self.schedule_time = nil
         @executor = Options.executor_from_options(opts) || Concurrent.global_io_executor
@@ -260,7 +262,7 @@ module Concurrent
     # @raise [ArgumentError] When given a time that is in the past
     def reschedule(delay)
       delay = delay.to_f
-      raise ArgumentError.new('seconds must be greater than zero') if delay < 0.0
+      raise ArgumentError.new('seconds must be greater than zero') if delay.nan? || delay < 0.0
       synchronize{ ns_reschedule(delay) }
     end
 

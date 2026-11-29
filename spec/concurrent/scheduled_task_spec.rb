@@ -69,6 +69,23 @@ module Concurrent
         }.to raise_error(ArgumentError)
       end
 
+      it 'raises an exception when seconds is NaN and still runs a later task' do
+        expect {
+          ScheduledTask.new(Float::NAN){ nil }
+        }.to raise_error(ArgumentError, 'seconds must be greater than zero')
+
+        task = ScheduledTask.execute(0.05){ :ran }
+        expect(task.value(1)).to eq :ran
+      end
+
+      it 'raises an exception when rescheduled with NaN' do
+        task = ScheduledTask.new(1){ nil }
+        expect {
+          task.reschedule(Float::NAN)
+        }.to raise_error(ArgumentError, 'seconds must be greater than zero')
+        expect(task.initial_delay).to eq 1
+      end
+
       it 'raises an exception when no block given' do
         expect {
           ScheduledTask.new(1)

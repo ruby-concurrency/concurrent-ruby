@@ -1,5 +1,7 @@
 ## Current
 
+* (#1131) Reject a NaN delay from `ScheduledTask` and `TimerTask` so it cannot stop the global timer.
+
 ## Release v1.3.8 (19 July 2026)
 
 concurrent-ruby:
