@@ -180,7 +180,9 @@ module Concurrent
         ReentrantReadWriteLock::READ_LOCK_MASK.times { expect(lock.acquire_read_lock).to be true }
         expect { lock.acquire_read_lock }.to raise_error(ResourceLimitError)
         expect { lock.try_read_lock }.to raise_error(ResourceLimitError)
-        expect(lock.try_write_lock).to be false
+        # Every one of those holds belongs to this thread, so it can still upgrade.
+        expect(lock.try_write_lock).to be true
+        expect(lock.release_write_lock).to be true
         ReentrantReadWriteLock::READ_LOCK_MASK.times { expect(lock.release_read_lock).to be true }
         expect(lock).to be_free
       end
@@ -227,6 +229,66 @@ module Concurrent
 
           expect(lock.release_write_lock).to be true
           expect(lock).to be_free
+        end
+      end
+
+      it "does not upgrade while another thread still holds a read lock" do
+        Timeout.timeout(3) do
+          held = Queue.new
+          release = Queue.new
+          other = Thread.new do
+            lock.acquire_read_lock
+            held << true
+            release.pop
+            lock.release_read_lock
+          end
+          held.pop
+
+          expect(lock.acquire_read_lock).to be true
+          expect(lock.try_write_lock).to be false
+          expect(lock.acquire_read_lock).to be true
+          expect(lock.try_write_lock).to be false
+
+          release << true
+          other.join
+
+          expect(lock.try_write_lock).to be true
+          expect(lock.release_write_lock).to be true
+          2.times { expect(lock.release_read_lock).to be true }
+          expect(lock).to be_free
+        end
+      end
+
+      it "wakes an upgrading writer when the other reader releases" do
+        Timeout.timeout(3) do
+          held = Queue.new
+          release = Queue.new
+          other = Thread.new do
+            lock.with_read_lock do
+              held << true
+              release.pop
+            end
+          end
+          held.pop
+
+          entered = Queue.new
+          upgraded = Queue.new
+          upgrader = Thread.new do
+            lock.with_read_lock do
+              entered << true
+              lock.with_write_lock { upgraded << true }
+            end
+          end
+          entered.pop
+          sleep 0.01 until upgrader.status == "sleep"
+
+          release << true
+          other.join
+          expect(upgraded.pop).to be true
+          upgrader.join
+
+          reader = Thread.new { lock.with_read_lock { } }
+          reader.join
         end
       end
 
