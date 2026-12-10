@@ -266,6 +266,30 @@ module Concurrent
         end
       end
 
+      it "is upgraded to a write lock once another thread releases its read lock, even with a writer waiting" do
+        Timeout.timeout(3) do
+          upgrader = Thread.current
+          reading, finish = Queue.new, Queue.new
+          other = in_thread { lock.with_read_lock { reading << true; finish.pop } }
+          reading.pop
+          expect(lock.acquire_read_lock).to be true
+
+          writer = in_thread { lock.with_write_lock { true } }
+          Thread.pass until lock.send(:waiting_writers) == 1 && writer.status == 'sleep'
+          in_thread do
+            Thread.pass until lock.send(:waiting_writers) == 2 && upgrader.status == 'sleep'
+            finish << true
+          end
+
+          expect(lock.acquire_write_lock).to be true
+          other.join
+          expect(lock.release_write_lock).to be true
+          expect(lock.release_read_lock).to be true
+          expect(writer.value).to be true
+          expect(lock).to be_free
+        end
+      end
+
       it "cannot be released when not held" do
         expect { lock.release_read_lock }.to raise_error(IllegalOperationError)
       end

@@ -248,6 +248,10 @@ module Concurrent
         # If one or more writers were waiting, and we were the last reader, wake a writer up
         if waiting_or_running_writer?(c) && running_readers(c) == 0
           @WriteQueue.signal
+        # The reader left may be waiting to upgrade to a write lock: wake every writer,
+        #   since a signal could reach one that has to wait for that reader instead
+        elsif waiting_or_running_writer?(c) && running_readers(c) == 1
+          @WriteQueue.broadcast
         end
       elsif rlocks_held == READ_LOCK_MASK
         raise IllegalOperationError, "Cannot release a read lock which is not held"
