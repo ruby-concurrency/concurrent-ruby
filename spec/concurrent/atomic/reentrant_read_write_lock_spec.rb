@@ -180,7 +180,9 @@ module Concurrent
         ReentrantReadWriteLock::READ_LOCK_MASK.times { expect(lock.acquire_read_lock).to be true }
         expect { lock.acquire_read_lock }.to raise_error(ResourceLimitError)
         expect { lock.try_read_lock }.to raise_error(ResourceLimitError)
-        expect(lock.try_write_lock).to be false
+        expect(lock.try_write_lock).to be true
+        expect(Thread.current).to hold(lock).for_write
+        expect(lock.release_write_lock).to be true
         ReentrantReadWriteLock::READ_LOCK_MASK.times { expect(lock.release_read_lock).to be true }
         expect(lock).to be_free
       end
@@ -226,6 +228,64 @@ module Concurrent
           expect(Thread.current).to hold(lock).for_write
 
           expect(lock.release_write_lock).to be true
+          expect(lock).to be_free
+        end
+      end
+
+      it "can be upgraded to a write lock when read lock acquired more than once and a writer is waiting" do
+        Timeout.timeout(3) do
+          2.times { expect(lock.acquire_read_lock).to be true }
+          writer = in_thread { lock.with_write_lock { true } }
+          Thread.pass until lock.send(:waiting_writers) == 1
+
+          expect(lock.acquire_write_lock).to be true
+          expect(lock.release_write_lock).to be true
+          2.times { expect(lock.release_read_lock).to be true }
+          expect(writer.value).to be true
+          expect(lock).to be_free
+        end
+      end
+
+      it "cannot be upgraded to a write lock while another thread holds a read lock" do
+        Timeout.timeout(3) do
+          reading, finish = Queue.new, Queue.new
+          other = in_thread { lock.with_read_lock { reading << true; finish.pop } }
+          reading.pop
+
+          expect(lock.acquire_read_lock).to be true
+          expect(lock.try_write_lock).to be false
+          expect(lock.acquire_read_lock).to be true
+          expect(lock.try_write_lock).to be false
+
+          finish << true
+          other.join
+          expect(lock.try_write_lock).to be true
+          expect(lock.release_write_lock).to be true
+          2.times { expect(lock.release_read_lock).to be true }
+          expect(lock).to be_free
+        end
+      end
+
+      it "is upgraded to a write lock once another thread releases its read lock, even with a writer waiting" do
+        Timeout.timeout(3) do
+          upgrader = Thread.current
+          reading, finish = Queue.new, Queue.new
+          other = in_thread { lock.with_read_lock { reading << true; finish.pop } }
+          reading.pop
+          expect(lock.acquire_read_lock).to be true
+
+          writer = in_thread { lock.with_write_lock { true } }
+          Thread.pass until lock.send(:waiting_writers) == 1 && writer.status == 'sleep'
+          in_thread do
+            Thread.pass until lock.send(:waiting_writers) == 2 && upgrader.status == 'sleep'
+            finish << true
+          end
+
+          expect(lock.acquire_write_lock).to be true
+          other.join
+          expect(lock.release_write_lock).to be true
+          expect(lock.release_read_lock).to be true
+          expect(writer.value).to be true
           expect(lock).to be_free
         end
       end
@@ -511,6 +571,17 @@ module Concurrent
           expect(lock.release_write_lock).to be true
           expect(lock.release_read_lock).to be true
           expect(Thread.current).not_to hold(lock).for_write
+          expect(lock).to be_free
+        end
+      end
+
+      it "can acquire a write lock if a read lock is already held more than once" do
+        Timeout.timeout(3) do
+          2.times { expect(lock.acquire_read_lock).to be true }
+          expect(lock.try_write_lock).to be true
+          expect(Thread.current).to hold(lock).for_write
+          expect(lock.release_write_lock).to be true
+          2.times { expect(lock.release_read_lock).to be true }
           expect(lock).to be_free
         end
       end
