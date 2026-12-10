@@ -268,6 +268,9 @@ module Concurrent
         return true
       end
 
+      # The counter has one reader per thread, however many read locks it holds
+      own_readers = [held, 1].min
+
       while true
         c = @Counter.value
         raise ResourceLimitError.new('Too many writer threads') if max_writers?(c)
@@ -289,7 +292,7 @@ module Concurrent
               # So we have to do another check inside the synchronized section
               # If a writer OR another reader is running, then go to sleep
               c = @Counter.value
-              @WriteQueue.ns_wait if running_writer?(c) || running_readers(c) != held
+              @WriteQueue.ns_wait if running_writer?(c) || running_readers(c) != own_readers
             end
             # Note: if you are thinking of replacing the above 'synchronize' block
             # with #wait_until, read the comment in #acquire_read_lock first!
@@ -300,7 +303,7 @@ module Concurrent
             # Otherwise go back and wait again
             c = @Counter.value
             if !running_writer?(c) &&
-               running_readers(c) == held &&
+               running_readers(c) == own_readers &&
                @Counter.compare_and_set(c, c+RUNNING_WRITER-WAITING_WRITER)
               @HeldCount.value = held + WRITE_LOCK_HELD
               return true
@@ -320,8 +323,9 @@ module Concurrent
         return true
       else
         c = @Counter.value
+        # The counter has one reader per thread, however many read locks it holds
         if !waiting_or_running_writer?(c) &&
-           running_readers(c) == held &&
+           running_readers(c) == [held, 1].min &&
            @Counter.compare_and_set(c, c+RUNNING_WRITER)
            @HeldCount.value = held + WRITE_LOCK_HELD
           return true
