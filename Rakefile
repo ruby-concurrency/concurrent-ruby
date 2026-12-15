@@ -341,3 +341,10 @@ namespace :release do
     end
   end
 end
+
+begin
+  require 'duel/rake_task'
+  Duel::RakeTask.new
+rescue LoadError
+  # Duel requires Ruby 3.3 or later
+end
