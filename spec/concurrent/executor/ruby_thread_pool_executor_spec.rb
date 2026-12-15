@@ -24,6 +24,35 @@ module Concurrent
 
     it_should_behave_like :thread_pool_executor
 
+    context '#prune_worker' do
+      subject { described_class.new(idletime: 0, max_threads: 2) }
+
+      it 'runs a task assigned between idle timeout and pruning' do
+        timed_out = Concurrent::Event.new
+        spare_idle = Concurrent::Event.new
+        ran = Concurrent::Event.new
+
+        subject.define_singleton_method(:prune_worker) do |worker|
+          if timed_out.try?
+            spare_idle.wait
+          else
+            spare_idle.set
+            ran.wait
+          end
+          super(worker)
+        end
+
+        subject.post {}
+        expect(timed_out.wait(5)).to be true
+        subject.post { ran.set }
+        subject.post {}
+        expect(ran.wait(5)).to be true
+      ensure
+        spare_idle.set
+        ran.set
+      end
+    end
+
     context :prune, if: !Concurrent.on_jruby? do # pruning is flaky on JRuby
       subject do
         RubyThreadPoolExecutor.new(idletime: 5, min_threads: 2, max_threads: 10)
