@@ -103,9 +103,8 @@ module Concurrent
     # @!visibility private
     def prune_worker(worker)
       synchronize do
-        if ns_prunable_capacity > 0
-          remove_worker worker
-          true
+        if ns_prunable_capacity > 0 && ns_remove_ready_worker(worker)
+          ns_remove_busy_worker worker
         else
           false
         end
@@ -295,7 +294,6 @@ module Concurrent
       if index = @ready.index { |rw, _| rw == worker }
         @ready.delete_at(index)
       end
-      true
     end
 
     # @return [Integer] number of excess idle workers which can be removed without
