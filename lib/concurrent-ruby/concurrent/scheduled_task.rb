@@ -177,7 +177,7 @@ module Concurrent
     # @raise [ArgumentError] When given a time that is in the past
     def initialize(delay, opts = {}, &task)
       raise ArgumentError.new('no block given') unless block_given?
-      raise ArgumentError.new('seconds must be greater than zero') if delay.to_f < 0.0
+      raise ArgumentError.new('seconds must be greater than zero') if delay.to_f.nan? || delay.to_f < 0.0
 
       super(NULL, opts, &nil)
 
@@ -260,7 +260,7 @@ module Concurrent
     # @raise [ArgumentError] When given a time that is in the past
     def reschedule(delay)
       delay = delay.to_f
-      raise ArgumentError.new('seconds must be greater than zero') if delay < 0.0
+      raise ArgumentError.new('seconds must be greater than zero') if delay.nan? || delay < 0.0
       synchronize{ ns_reschedule(delay) }
     end
 

@@ -266,7 +266,7 @@ module Concurrent
     # @return [Fixnum] Number of seconds after the task completes before the
     #   task is performed again.
     def execution_interval=(value)
-      if (value = value.to_f) <= 0.0
+      if (value = value.to_f).nan? || value <= 0.0
         raise ArgumentError.new('must be greater than zero')
       else
         synchronize { @execution_interval = value }

@@ -75,6 +75,20 @@ module Concurrent
         }.to raise_error(ArgumentError)
       end
 
+      it 'raises an exception when seconds is NaN' do
+        expect {
+          ScheduledTask.new(Float::NAN){ nil }
+        }.to raise_error(ArgumentError)
+      end
+
+      it 'raises an exception when rescheduling with NaN' do
+        task = ScheduledTask.new(60){ nil }.execute
+        expect {
+          task.reschedule(Float::NAN)
+        }.to raise_error(ArgumentError)
+        task.cancel
+      end
+
       it 'sets the initial state to :unscheduled' do
         task = ScheduledTask.new(1){ nil }
         expect(task).to be_unscheduled
