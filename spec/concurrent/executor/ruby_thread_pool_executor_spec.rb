@@ -32,24 +32,26 @@ module Concurrent
         spare_idle = Concurrent::Event.new
         ran = Concurrent::Event.new
 
-        subject.define_singleton_method(:prune_worker) do |worker|
-          if timed_out.try?
-            spare_idle.wait
-          else
-            spare_idle.set
-            ran.wait
+        begin
+          subject.define_singleton_method(:prune_worker) do |worker|
+            if timed_out.try?
+              spare_idle.wait
+            else
+              spare_idle.set
+              ran.wait
+            end
+            super(worker)
           end
-          super(worker)
-        end
 
-        subject.post {}
-        expect(timed_out.wait(5)).to be true
-        subject.post { ran.set }
-        subject.post {}
-        expect(ran.wait(5)).to be true
-      ensure
-        spare_idle.set
-        ran.set
+          subject.post {}
+          expect(timed_out.wait(5)).to be true
+          subject.post { ran.set }
+          subject.post {}
+          expect(ran.wait(5)).to be true
+        ensure
+          spare_idle.set
+          ran.set
+        end
       end
     end
 
