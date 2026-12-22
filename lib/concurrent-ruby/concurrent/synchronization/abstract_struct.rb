@@ -63,6 +63,7 @@ module Concurrent
           end
           @values[member]
         else
+          raise NameError.new("no member '#{member}' in struct") unless self.class::MEMBERS.include?(member.to_sym)
           send(member)
         end
       rescue NoMethodError
