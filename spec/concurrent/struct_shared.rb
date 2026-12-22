@@ -250,6 +250,11 @@ RSpec.shared_examples :struct do
         expect{anon_instance['foo']}.to raise_error(NameError)
         expect{named_instance['bar']}.to raise_error(NameError)
       end
+
+      it 'raises an exception when given the name of a non-member method' do
+        expect{anon_instance[:to_h]}.to raise_error(NameError)
+        expect{named_instance['values']}.to raise_error(NameError)
+      end
     end
 
     context '#[index]' do
