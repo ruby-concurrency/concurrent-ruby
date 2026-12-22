@@ -263,6 +263,16 @@ RSpec.shared_examples :struct do
         expect{anon_instance[100]}.to raise_error(IndexError)
         expect{named_instance[100]}.to raise_error(IndexError)
       end
+
+      it 'retrieves the value when given a valid negative index' do
+        expect(anon_instance[-1]).to eq 42
+        expect(named_instance[-2]).to eq 'up'
+      end
+
+      it 'raises an exception when given an out-of-bound negative index' do
+        expect{anon_instance[-4]}.to raise_error(IndexError)
+        expect{named_instance[-3]}.to raise_error(IndexError)
+      end
     end
   end
 

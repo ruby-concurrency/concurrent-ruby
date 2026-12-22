@@ -60,6 +60,8 @@ module Concurrent
         if member.is_a? Integer
           if member >= @values.length
             raise IndexError.new("offset #{member} too large for struct(size:#{@values.length})")
+          elsif member < -@values.length
+            raise IndexError.new("offset #{member} too small for struct(size:#{@values.length})")
           end
           @values[member]
         else
