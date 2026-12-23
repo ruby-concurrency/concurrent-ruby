@@ -355,25 +355,30 @@ module Concurrent
 
       def create_worker(queue, pool, idletime)
         Thread.new(queue, pool, idletime) do |my_queue, my_pool, my_idletime|
-          catch(:stop) do
-            prunable = true
+          begin
+            catch(:stop) do
+              prunable = true
 
-            loop do
-              timeout = prunable && my_pool.running? ? my_idletime : nil
-              case message = my_queue.pop(timeout: timeout)
-              when nil
-                throw :stop if my_pool.prune_worker(self)
-                prunable = false
-              when :stop
-                my_pool.remove_worker(self)
-                throw :stop
-              else
-                task, args = message
-                run_task my_pool, task, args
-                my_pool.ready_worker(self, Concurrent.monotonic_time)
-                prunable = true
+              loop do
+                timeout = prunable && my_pool.running? ? my_idletime : nil
+                case message = my_queue.pop(timeout: timeout)
+                when nil
+                  throw :stop if my_pool.prune_worker(self)
+                  prunable = false
+                when :stop
+                  my_pool.remove_worker(self)
+                  throw :stop
+                else
+                  task, args = message
+                  run_task my_pool, task, args
+                  my_pool.ready_worker(self, Concurrent.monotonic_time)
+                  prunable = true
+                end
               end
             end
+          ensure
+            # a task may have ended the thread with Thread.exit, which skips everything else
+            my_pool.remove_worker(self)
           end
         end
       end
