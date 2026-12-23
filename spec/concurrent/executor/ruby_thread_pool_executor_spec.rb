@@ -107,6 +107,49 @@ module Concurrent
       end
     end
 
+    context 'when a worker thread is ended' do
+      subject do
+        RubyThreadPoolExecutor.new(min_threads: 2, max_threads: 2)
+      end
+
+      def post_and_collect_threads(&task)
+        threads = Queue.new
+        2.times { subject.post { threads << Thread.current; task.call } }
+        Array.new(2) { threads.pop }
+      end
+
+      def expect_tasks_to_run
+        latch = Concurrent::CountDownLatch.new(4)
+        4.times { subject.post { latch.count_down } }
+        expect(latch.wait(1)).to be true
+      end
+
+      it 'runs new tasks after tasks have called Thread.exit' do
+        threads = post_and_collect_threads { Thread.exit }
+        threads.each { |thread| expect(thread.join(1)).to eq thread }
+
+        expect(subject.length).to eq 0
+        expect_tasks_to_run
+      end
+
+      it 'runs new tasks after idle workers have been killed' do
+        threads = post_and_collect_threads { sleep 0.01 }
+        sleep 0.1
+        threads.each { |thread| expect(thread.kill.join(1)).to eq thread }
+
+        expect(subject.length).to eq 0
+        expect_tasks_to_run
+      end
+
+      it 'can be shut down' do
+        threads = post_and_collect_threads { Thread.exit }
+        threads.each { |thread| expect(thread.join(1)).to eq thread }
+        subject.shutdown
+
+        expect(subject.wait_for_termination(1)).to be true
+      end
+    end
+
     context '#remaining_capacity' do
 
       let!(:expected_max){ 100 }
