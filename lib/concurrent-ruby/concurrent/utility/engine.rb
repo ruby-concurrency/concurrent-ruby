@@ -16,6 +16,11 @@ module Concurrent
         RUBY_ENGINE == 'truffleruby'
       end
 
+      # Compiled Spinel programs share this RUBY_ENGINE but run threads in parallel.
+      def on_fluxpinel?
+        RUBY_ENGINE == 'spinel' && RUBY_DESCRIPTION.start_with?('fluxpinel')
+      end
+
       def on_windows?
         !(RbConfig::CONFIG['host_os'] =~ /mswin|mingw|cygwin/).nil?
       end

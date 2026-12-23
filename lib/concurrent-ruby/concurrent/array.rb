@@ -20,7 +20,7 @@ module Concurrent
 
   # @!macro internal_implementation_note
   ArrayImplementation = case
-                        when Concurrent.on_cruby?
+                        when Concurrent.on_cruby? || Concurrent.on_fluxpinel?
                           # Array is not fully thread-safe on CRuby, see
                           # https://github.com/ruby-concurrency/concurrent-ruby/issues/929
                           # So we will need to add synchronization here

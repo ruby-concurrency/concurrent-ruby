@@ -35,7 +35,7 @@ module Concurrent
       end
 
       module ClassMethods
-        if Concurrent.on_cruby?
+        if Concurrent.on_cruby? || Concurrent.on_fluxpinel?
           def attr_volatile(*names)
             names.each do |name|
               ivar = :"@volatile_#{name}"

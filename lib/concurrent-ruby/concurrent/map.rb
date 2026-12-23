@@ -12,7 +12,7 @@ module Concurrent
                           require 'concurrent/utility/native_extension_loader'
                           # noinspection RubyResolve
                           JRubyMapBackend
-                        when Concurrent.on_cruby?
+                        when Concurrent.on_cruby? || Concurrent.on_fluxpinel?
                           require 'concurrent/collection/map/mri_map_backend'
                           MriMapBackend
                         when Concurrent.on_truffleruby?
