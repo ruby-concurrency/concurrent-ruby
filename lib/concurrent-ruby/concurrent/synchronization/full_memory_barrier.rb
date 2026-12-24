@@ -3,7 +3,7 @@ require 'concurrent/utility/native_extension_loader' # load native parts first
 module Concurrent
   module Synchronization
     case
-    when Concurrent.on_cruby?
+    when Concurrent.on_cruby? || Concurrent.on_fluxpinel?
       def self.full_memory_barrier
         # relying on undocumented behavior of CRuby, GVL acquire has lock which ensures visibility of ivars
         # https://github.com/ruby/ruby/blob/ruby_2_2/thread_pthread.c#L204-L211

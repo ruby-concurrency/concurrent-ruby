@@ -44,7 +44,7 @@ module Concurrent
       @lock.synchronize { yield }
     end
 
-    if Concurrent.on_cruby?
+    if Concurrent.on_cruby? || Concurrent.on_fluxpinel?
       def weak_synchronize
         yield
       end

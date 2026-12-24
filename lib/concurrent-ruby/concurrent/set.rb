@@ -21,7 +21,7 @@ module Concurrent
 
   # @!macro internal_implementation_note
   SetImplementation = case
-                      when Concurrent.on_cruby?
+                      when Concurrent.on_cruby? || Concurrent.on_fluxpinel?
                         # The CRuby implementation of Set is written in Ruby itself and is
                         # not thread safe for certain methods.
                         require 'monitor'

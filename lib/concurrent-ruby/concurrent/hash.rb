@@ -14,7 +14,7 @@ module Concurrent
 
   # @!macro internal_implementation_note
   HashImplementation = case
-                       when Concurrent.on_cruby?
+                       when Concurrent.on_cruby? || Concurrent.on_fluxpinel?
                          # Hash is not fully thread-safe on CRuby, see
                          # https://bugs.ruby-lang.org/issues/19237
                          # https://github.com/ruby/ruby/commit/ffd52412ab

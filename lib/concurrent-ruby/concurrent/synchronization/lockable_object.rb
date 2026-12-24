@@ -9,7 +9,7 @@ module Concurrent
     # @!visibility private
     # @!macro internal_implementation_note
     LockableObjectImplementation = case
-                                   when Concurrent.on_cruby?
+                                   when Concurrent.on_cruby? || Concurrent.on_fluxpinel?
                                      MutexLockableObject
                                    when Concurrent.on_jruby?
                                      JRubyLockableObject
