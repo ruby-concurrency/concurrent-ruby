@@ -1,3 +1,4 @@
+require 'monitor'
 require 'concurrent/collection/map/non_concurrent_map_backend'
 
 module Concurrent
@@ -11,9 +12,10 @@ module Concurrent
       def initialize(*args, &block)
         super
 
-        # WARNING: Mutex is a non-reentrant lock, so the synchronized methods are
-        # not allowed to call each other.
-        @mutex = Mutex.new
+        # A Monitor, not a Mutex: #compute and #get_and_set call #get_or_default,
+        # and the default proc runs inside #[] with the lock held and may use
+        # the map, as it can with the other backends.
+        @mutex = Monitor.new
       end
 
       def [](key)
