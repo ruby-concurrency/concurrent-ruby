@@ -8,10 +8,9 @@ module Concurrent
     # @!visibility private
     class NonConcurrentMapBackend
 
-      # WARNING: all public methods of the class must operate on the @backend
-      # directly without calling each other. This is important because of the
-      # SynchronizedMapBackend which uses a non-reentrant mutex for performance
-      # reasons.
+      # Public methods should operate on the @backend directly rather than call
+      # each other, so that SynchronizedMapBackend takes its (reentrant) lock
+      # only once per call where it can.
       def initialize(options = nil, &default_proc)
         validate_options_hash!(options) if options.kind_of?(::Hash)
         set_backend(default_proc)
