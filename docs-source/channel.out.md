@@ -153,9 +153,9 @@ ch.pop 0.01                              # => nil
 
 ### Backpressure
 
-Most importantly the channel can be used to create systems with backpressure.
-A self adjusting system where the producers will slow down 
-if the consumers are not keeping up.
+A bounded channel slows producers down when consumers can't keep up.
+Here two producers share a channel with room for two messages.
+Each consumer sleeps briefly to simulate processing a message.
 
 ```ruby
 channel = Concurrent::Promises::Channel.new 2
@@ -179,7 +179,7 @@ consumers = Array.new 4 do |i|
       from, message = channel.pop
       log.push format "consumer %d got %d. payload %d from producer %d", 
                       consumer, j, message, from       
-      do_stuff      
+      sleep 0.01
     end
   end
 end
@@ -217,15 +217,15 @@ log
 #     "consumer 0 got 1. payload 3 from producer 1"]
 ```
 
-The producers are much faster than consumers 
-(since they `do_stuff` which takes some time)  
-but as it can be seen from the log they fill the channel 
-and then they slow down 
-until there is space available in the channel.
+Each producer logs its message before calling `push`.
+When both slots are full, `push` waits for a consumer to call `pop`.
+Until then, the producer cannot start its next iteration.
+The channel provides backpressure without the producers
+having to track how fast the consumers are working.
 
-If permanent allocation of threads to the producers and consumers has to be avoided,
-the threads can be replaced with promises
-that run a thread pool.
+The same example can use promises on a thread pool.
+When the channel is full, `push_op` returns a pending future
+and the worker is free to run other tasks.
 
 ```ruby
 channel = Concurrent::Promises::Channel.new 2
@@ -243,7 +243,7 @@ def consume(channel, log, consumer, i)
   channel.pop_op.then(consumer, i) do |(from, message), consumer, i|
     log.push format "consumer %d got %d. payload %d from producer %d", 
                     consumer, i, message, from       
-    do_stuff
+    sleep 0.01
     i + 1 < 2 ? consume(channel, log, consumer, i + 1) : :done       
   end
 end                                      # => :consume
